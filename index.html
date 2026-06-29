@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Grammar Grocery: ช้อปปิ้งคำนาม (Touch Edition)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600;700&family=Fredoka:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        body { 
+            margin: 0; 
+            padding: 0;
+            overflow: hidden; 
+            font-family: 'Mali', 'Fredoka', cursive; 
+            background: linear-gradient(135deg, #FFF0F5 0%, #E6F2FF 100%); 
+            color: #4A4A4A;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #game-container { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+        #game-canvas { width: 100%; height: 100%; display: block; }
+        
+        /* หน้าจอทับซ้อน (Overlay) ธีมพาสเทลหวานๆ */
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: linear-gradient(135deg, #FFF0F5 0%, #E6F2FF 100%); 
+            z-index: 10;
+            padding: 20px;
+        }
+        
+        h1 { 
+            font-size: 2.8rem; 
+            color: #FF6B8B; 
+            text-shadow: 2px 2px 0 #FFF, 3px 3px 0px rgba(255,107,139,0.2); 
+            margin: 0 0 15px 0; 
+            text-align: center; 
+            line-height: 1.2;
+        }
+        
+        .kawaii-card {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px 25px;
+            border-radius: 25px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(255,182,193,0.3);
+            margin-bottom: 20px;
+            border: 4px solid #FFB6C1;
+            max-width: 480px;
+            width: 95%;
+        }
+
+        .creator-info h2 { font-size: 1.5rem; color: #4A90E2; margin: 5px 0; }
+        .creator-info h3 { font-size: 1.15rem; color: #6C7A89; margin: 5px 0; font-weight: normal; }
+
+        .rules-box { text-align: left; font-size: 1.05rem; line-height: 1.5; }
+        .rules-box h3 { 
+            color: #FF6B8B; text-align: center; margin-top: 0; font-size: 1.4rem;
+            border-bottom: 3px dotted #FFB6C1; padding-bottom: 8px;
+        }
+        .rule-item {
+            display: flex; align-items: center; gap: 12px; margin: 10px 0;
+            background: #FFF9FA; padding: 8px 12px; border-radius: 15px; border-left: 5px solid #FF6B8B;
+        }
+        
+        /* ปุ่มกดคาวาอี้ดึ๋งๆ */
+        .btn {
+            padding: 10px 30px; font-size: 1.6rem; font-family: 'Mali', cursive; font-weight: bold;
+            color: white; background-color: #FF6B8B; border: none; border-radius: 40px;
+            cursor: pointer; box-shadow: 0 6px 0 #D84B6B; transition: all 0.1s ease;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 0 #D84B6B; background-color: #FF829D; }
+        .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #D84B6B; }
+        
+        .btn-secondary { background-color: #4A90E2; box-shadow: 0 6px 0 #2A6CB5; }
+        .btn-secondary:hover { background-color: #63A4F0; box-shadow: 0 8px 0 #2A6CB5; }
+        .btn-secondary:active { box-shadow: 0 2px 0 #2A6CB5; }
+
+        /* HUD ข้อมูลระหว่างการเล่น */
+        #hud { position: absolute; top: 15px; left: 15px; right: 15px; display: flex; justify-content: space-between; z-index: 5; pointer-events: none; }
+        .hud-box { background: rgba(255,255,255,0.92); padding: 6px 18px; border-radius: 20px; font-size: 1.2rem; font-weight: bold; box-shadow: 0 6px 15px rgba(255,182,193,0.15); border: 3px solid #FFB6C1; display: flex; align-items: center; gap: 6px; }
+        #score-display { color: #FF6B8B; }
+        #time-display { color: #4A90E2; }
+        
+        .hidden { display: none !important; }
+        .emoji-big { font-size: 3rem; margin: 5px 0; animation: bounce 2s infinite; }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="hud" class="hidden">
+        <div class="hud-box">✨ คะแนน: <span id="score-display">0</span></div>
+        <div class="hud-box">⏱️ เวลา: <span id="time-display">60</span> วิ</div>
+    </div>
+
+    <div id="start-screen" class="overlay">
+        <div class="emoji-big">🛒✨</div>
+        <h1>Grammar Grocery<br><span style="font-size: 1.6rem; color:#4A90E2;">ช้อปปิ้งแยกหมวดคำนาม</span></h1>
+        
+        <div class="kawaii-card creator-info">
+            <h2 style="color: #FF6B8B; font-weight: bold; margin-bottom: 8px;">👨‍🏫 ข้อมูลผู้จัดทำสื่อ</h2>
+            <h2>นายอับดุลการิม นิแวร์</h2>
+            <h3>ตำแหน่ง ครู วิทยฐานะ ชำนาญการพิเศษ</h3>
+            <h3>โรงเรียนบ้านสะหริ่ง</h3>
+        </div>
+
+        <button class="btn" id="next-to-rules-btn">วิธีเล่นเกม 👉</button>
+    </div>
+
+    <div id="rules-screen" class="overlay hidden">
+        <div class="kawaii-card rules-box">
+            <h3>🎮 วิธีเล่นแสนสนุกบนมือถือ</h3>
+            
+            <div class="rule-item">
+                <span style="font-size: 1.4rem;">👆</span>
+                <div><b>วิธีเล่น:</b> แตะแผ่นป้ายคำศัพท์ตรงกลางหน้าจอ แล้ว <b>"ลากนิ้วเลื่อนลงด้านล่าง"</b></div>
+            </div>
+
+            <div class="rule-item">
+                <span style="font-size: 1.4rem;">🧺</span>
+                <div><b>วิธีคัดแยก:</b> นำแผ่นป้ายไปปล่อยลงในตะกร้าด้านล่างให้ตรงกับประเภทของคำนาม</div>
+            </div>
+
+            <div class="rule-item" style="border-left-color: #FF6B8B; background: #FFF9FA;">
+                <span style="font-size: 1.2rem;">💗</span>
+                <div>• ตะกร้าซ้าย สีชมพู = <b>Countable</b> (คำนามนับได้)<br>• ตะกร้าขวา สีฟ้า = <b>Uncountable</b> (คำนามนับไม่ได้)</div>
+            </div>
+
+            <div class="rule-item" style="border-left-color: #FFD700; background: #FFFDF0;">
+                <span style="font-size: 1.2rem;">⭐</span>
+                <div><b>คะแนน:</b> ตอบถูก <span style="color: #FF6B8B; font-weight:bold;">+10 แต้ม</span> | ตอบผิด <span style="color: #4A90E2; font-weight:bold;">-5 แต้ม</span></div>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 15px;">
+            <button class="btn btn-secondary" id="back-to-start-btn">⬅️ กลับ</button>
+            <button class="btn" id="start-btn">เริ่มช้อปปิ้ง! 🛒</button>
+        </div>
+    </div>
+
+    <div id="end-screen" class="overlay hidden">
+        <h1>🌈 จบการช้อปปิ้งแล้ว! 🌈</h1>
+        
+        <div class="kawaii-card">
+            <h2 style="font-size: 1.6rem; margin: 5px 0; color: #4A4A4A;">คะแนนรวมที่ทำได้</h2>
+            <h2 style="font-size: 3.2rem; color: #FF6B8B; margin: 5px 0; font-weight: bold;"><span id="final-score">0</span> คะแนน</h2>
+            <div id="medal-display" style="font-size: 4rem; margin: 5px 0;">🥇</div>
+            <h2 id="rank-display" style="font-size: 1.6rem; color: #4A90E2; margin-top: 5px;">ระดับ: ยอดเยี่ยม</h2>
+            
+            <div style="border-top: 2px dashed #FFB6C1; margin-top: 15px; padding-top: 10px; font-size: 0.9rem; color: #888;">
+                โรงเรียนบ้านสะหริ่ง • สื่อการสอนโดย คุณครูอับดุลการิม นิแวร์
+            </div>
+        </div>
+        
+        <button class="btn" id="restart-btn">เล่นอีกรอบ 🔄</button>
+    </div>
+</div>
+
+<script>
+    // --- 1. คลังคำนามภาษาอังกฤษระดับชั้น ป.5 ---
+    const countableNouns = ["apple", "book", "car", "desk", "egg", "pencil", "orange", "dog", "cat", "chair", "banana", "computer", "cup", "hat", "bird", "bottle"];
+    const uncountableNouns = ["water", "milk", "rice", "sugar", "salt", "sand", "hair", "money", "coffee", "tea", "meat", "bread", "soup", "juice", "oil", "paper"];
+
+    // --- 2. ตัวแปรตั้งค่าระบบเกม ---
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    
+    let gameState = 'START'; 
+    let score = 0;
+    let timeLeft = 60;
+    let timerInterval = null;
+    let audioCtx = null;
+
+    let cw = window.innerWidth;
+    let ch = window.innerHeight;
+
+    // การตอบสนองตามขนาดหน้าจอ (Responsive)
+    function resizeCanvas() {
+        cw = window.innerWidth;
+        ch = window.innerHeight;
+        canvas.width = cw;
+        canvas.height = ch;
+        
+        if (gameState === 'PLAYING') {
+            currentCard.targetX = cw / 2;
+            currentCard.targetY = ch * 0.32;
+            if (!isDragging) {
+                currentCard.x = currentCard.targetX;
+                currentCard.y = currentCard.targetY;
+            }
+        }
+    }
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200));
+
+    // --- 3. ระบบเสียงสังเคราะห์ (Web Audio API) ---
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    
+    function playSound(type) {
+        try {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            if (type === 'ding') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1200, audioCtx.currentTime); 
+                osc.frequency.exponentialRampToValueAtTime(2000, audioCtx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.35);
+            } else if (type === 'buzzer') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(180, audioCtx.currentTime); 
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            }
+        } catch (e) { console.log('Audio error:', e); }
+    }
+
+    // --- 4. การจัดการวัตถุและการลากวาง (Touch Drag & Drop) ---
+    let isDragging = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    
+    let basketLeft = { type: 'countable', text: '🧺 Countable (นับได้)', color: 'rgba(255, 182, 193, 0.95)', stroke: '#FF6B8B' };
+    let basketRight = { type: 'uncountable', text: '🧺 Uncountable (นับไม่ได้)', color: 'rgba(173, 216, 230, 0.95)', stroke: '#4A90E2' };
+
+    let currentCard = {
+        word: '', type: '', x: 0, y: 0, targetX: 0, targetY: 0, width: 210, height: 80
+    };
+
+    function spawnNewWord() {
+        let isCountable = Math.random() > 0.5;
+        currentCard.type = isCountable ? 'countable' : 'uncountable';
+        
+        let list = isCountable ? countableNouns : uncountableNouns;
+        currentCard.word = list[Math.floor(Math.random() * list.length)];
+        
+        currentCard.targetX = cw / 2;
+        currentCard.targetY = ch * 0.32; // อยู่บริเวณ 1 ใน 3 ด้านบนของจอเพื่อให้ลวกลงง่าย
+        currentCard.x = cw / 2;
+        currentCard.y = -100; // อนิเมชันลอยดิ่งลงมาจากข้างบนจอ
+        isDragging = false;
+    }
+
+    // --- 5. การประมวลผลและการวาดหน้าจอ (Game Loop) ---
+    function drawGame() {
+        if (gameState !== 'PLAYING') return;
+        ctx.clearRect(0, 0, cw, ch);
+
+        // วาดฉากหลังลายจุดน่ารักๆ (Polka Dot Background)
+        ctx.fillStyle = '#FFF9FA';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.fillStyle = 'rgba(255, 182, 193, 0.12)';
+        for (let i = 0; i < cw; i += 60) {
+            for (let j = 0; j < ch; j += 60) {
+                ctx.beginPath(); 
+                ctx.arc(i + (j % 120 === 0 ? 30 : 0), j, 6, 0, Math.PI * 2); 
+                ctx.fill();
+            }
+        }
+        
+        // คำนวณตำแหน่งตะกร้าแยกคำนามที่ขอบล่าง
+        let bWidth = cw * 0.44;
+        let bHeight = Math.min(120, ch * 0.16);
+        let bY = ch - bHeight - 25;
+
+        // วาดตะกร้าซ้าย (Countable Nouns)
+        ctx.fillStyle = basketLeft.color;
+        ctx.beginPath(); ctx.roundRect(cw * 0.04, bY, bWidth, bHeight, 20); ctx.fill();
+        ctx.lineWidth = 4; ctx.strokeStyle = basketLeft.stroke; ctx.stroke();
+        ctx.fillStyle = '#4A4A4A'; ctx.font = 'bold ' + (cw < 380 ? '13px' : '16px') + ' Mali'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(basketLeft.text, cw * 0.04 + bWidth / 2, bY + bHeight / 2);
+
+        // วาดตะกร้าขวา (Uncountable Nouns)
+        ctx.fillStyle = basketRight.color;
+        ctx.beginPath(); ctx.roundRect(cw * 0.52, bY, bWidth, bHeight, 20); ctx.fill();
+        ctx.lineWidth = 4; ctx.strokeStyle = basketRight.stroke; ctx.stroke();
+        ctx.fillStyle = '#4A4A4A';
+        ctx.fillText(basketRight.text, cw * 0.52 + bWidth / 2, bY + bHeight / 2);
+
+        // คำนวณอนิเมชันป้ายคำศัพท์ (สปริงดึงกลับเข้าจุดศูนย์กลาง)
+        if (!isDragging) {
+            currentCard.x += (currentCard.targetX - currentCard.x) * 0.16;
+            currentCard.y += (currentCard.targetY - currentCard.y) * 0.16;
+        }
+
+        ctx.save();
+        ctx.translate(currentCard.x, currentCard.y);
+        if (isDragging) ctx.scale(1.08, 1.08); // ป้ายขยายขึ้นนิดหน่อยเมื่อถูกนิ้วจับลาก
+
+        // วาดตัวป้ายการ์ด
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = 'rgba(255,107,139,0.18)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 5;
+        ctx.beginPath(); ctx.roundRect(-currentCard.width / 2, -currentCard.height / 2, currentCard.width, currentCard.height, 18); ctx.fill();
+        ctx.lineWidth = 4; ctx.strokeStyle = '#FFB6C1'; ctx.stroke();
+        ctx.shadowColor = 'transparent'; 
+
+        // เขียนคำศัพท์ตรงกลางป้าย
+        ctx.fillStyle = '#4A4A4A'; ctx.font = 'bold 28px Mali'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(currentCard.word, 0, 0);
+        ctx.restore();
+        
+        requestAnimationFrame(drawGame);
+    }
+
+    // ฟังก์ชันตรวจสอบการทำคะแนนเมื่อผู้เล่นปล่อยนิ้ว
+    function checkDropCollision() {
+        let bHeight = Math.min(120, ch * 0.16);
+        let bY = ch - bHeight - 25;
+        let bWidth = cw * 0.44;
+
+        // เช็คว่าตำแหน่งป้ายหล่นลงไปสัมผัสขอบเขตตะกร้าด้านล่างหรือไม่
+        let dropInLeft = (currentCard.x > cw * 0.04 && currentCard.x < cw * 0.04 + bWidth) && (currentCard.y > bY - 40);
+        let dropInRight = (currentCard.x > cw * 0.52 && currentCard.x < cw * 0.52 + bWidth) && (currentCard.y > bY - 40);
+
+        if (dropInLeft || dropInRight) {
+            let chosenType = dropInLeft ? 'countable' : 'uncountable';
+            if (currentCard.type === chosenType) {
+                score += 10; 
+                playSound('ding'); 
+                spawnNewWord();
+            } else {
+                score = Math.max(0, score - 5); 
+                playSound('buzzer');
+                currentCard.targetX = cw / 2; 
+                currentCard.targetY = ch * 0.32;
+            }
+            document.getElementById('score-display').innerText = score;
+        } else {
+            // หากปล่อยป้ายกลางทาง ป้ายจะดีดเด้งกลับเข้าสู่จุดเดิมด้านบน
+            currentCard.targetX = cw / 2; 
+            currentCard.targetY = ch * 0.32;
+        }
+    }
+
+    // --- 6. ระบบตรวจจับการลากบนหน้าจอสัมผัส (Touch & Mouse Event Handlers) ---
+    function getEventPos(e) {
+        let clientX = e.clientX;
+        let clientY = e.clientY;
+        if (e.touches && e.touches.length > 0) {
+            clientX = e.touches[0].clientX; 
+            clientY = e.touches[0].clientY;
+        }
+        const rect = canvas.getBoundingClientRect();
+        return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+
+    function onPointerDown(e) {
+        if (gameState !== 'PLAYING') return;
+        const pos = getEventPos(e);
+        let inCard = pos.x >= currentCard.x - currentCard.width / 2 && pos.x <= currentCard.x + currentCard.width / 2 &&
+                     pos.y >= currentCard.y - currentCard.height / 2 && pos.y <= currentCard.y + currentCard.height / 2;
+        if (inCard) {
+            isDragging = true;
+            dragOffsetX = pos.x - currentCard.x; 
+            dragOffsetY = pos.y - currentCard.y;
+        }
+    }
+
+    function onPointerMove(e) {
+        if (!isDragging || gameState !== 'PLAYING') return;
+        const pos = getEventPos(e);
+        currentCard.x = pos.x - dragOffsetX; 
+        currentCard.y = pos.y - dragOffsetY;
+    }
+
+    function onPointerUp() { 
+        if (isDragging) { 
+            isDragging = false; 
+            checkDropCollision(); 
+        } 
+    }
+
+    // ผูกระบบควบคุมเข้ากับทั้งเม้าส์และระบบสัมผัส (Touch Screen)
+    canvas.addEventListener('mousedown', onPointerDown);
+    canvas.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('mouseup', onPointerUp);
+
+    canvas.addEventListener('touchstart', onPointerDown, { passive: true });
+    canvas.addEventListener('touchmove', onPointerMove, { passive: true });
+    window.addEventListener('touchend', onPointerUp);
+
+    // --- 7. การควบคุมสลับหน้าจอ และระบบนับเวลาถอยหลัง ---
+    function startTimer() {
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            document.getElementById('time-display').innerText = timeLeft;
+            if (timeLeft <= 0) {
+                endGame();
+            }
+        }, 1000);
+    }
+
+    function endGame() {
+        clearInterval(timerInterval);
+        gameState = 'END';
+        document.getElementById('hud').classList.add('hidden');
+        document.getElementById('end-screen').classList.remove('hidden');
+        document.getElementById('final-score').innerText = score;
+
+        // การประเมินถ้วยรางวัลตามระดับคะแนน
+        let medal = '🥇';
+        let rank = 'ยอดเยี่ยมที่สุด! 🌟';
+        if (score >= 120) {
+            medal = '👑'; rank = 'อัจฉริยะนักช้อปแกรมม่า! 🏆';
+        } else if (score >= 80) {
+            medal = '🥇'; rank = 'ยอดเยี่ยมมากเลยครับ! ⭐';
+        } else if (score >= 50) {
+            medal = '🥈'; rank = 'เก่งมาก ผ่านเกณฑ์แล้ว! 🎉';
+        } else {
+            medal = '🥉'; rank = 'พยายามอีกนิดนะ คนเก่ง! 👍';
+        }
+        document.getElementById('medal-display').innerText = medal;
+        document.getElementById('rank-display').innerText = `ระดับ: ${rank}`;
+    }
+
+    // จัดการ Event ปุ่มกดในเมนูต่างๆ
+    document.getElementById('next-to-rules-btn').addEventListener('click', () => {
+        initAudio();
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('rules-screen').classList.remove('hidden');
+    });
+
+    document.getElementById('back-to-start-btn').addEventListener('click', () => {
+        document.getElementById('rules-screen').classList.add('hidden');
+        document.getElementById('start-screen').classList.remove('hidden');
+    });
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+        initAudio();
+        document.getElementById('rules-screen').classList.add('hidden');
+        document.getElementById('hud').classList.remove('hidden');
+        
+        gameState = 'PLAYING';
+        score = 0;
+        timeLeft = 60;
+        document.getElementById('score-display').innerText = score;
+        document.getElementById('time-display').innerText = timeLeft;
+        
+        resizeCanvas();
+        spawnNewWord();
+        startTimer();
+        drawGame();
+    });
+
+    document.getElementById('restart-btn').addEventListener('click', () => {
+        document.getElementById('end-screen').classList.add('hidden');
+        document.getElementById('hud').classList.remove('hidden');
+        
+        gameState = 'PLAYING';
+        score = 0;
+        timeLeft = 60;
+        document.getElementById('score-display').innerText = score;
+        document.getElementById('time-display').innerText = timeLeft;
+        
+        spawnNewWord();
+        startTimer();
+        drawGame();
+    });
+
+    // เรียกเช็คขนาดจอครั้งแรกเพื่อให้วัตถุจัดตำแหน่งได้แม่นยำ
+    resizeCanvas();
+</script>
+
+</body>
+</html>
